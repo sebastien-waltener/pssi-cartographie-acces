@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cartographie des outils et accès du personnel</title>
+<style>
+  :root {
+    --surface-2: #ffffff;
+    --surface-1: #f7f6f3;
+    --surface-0: #efeee8;
+    --text-primary: #2c2c2a;
+    --text-secondary: #5f5e5a;
+    --text-muted: #888780;
+    --border: #d3d1c7;
+    --border-strong: #b4b2a9;
+    --border-accent: #378add;
+    --radius: 8px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px;
+    background: var(--surface-0);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--text-primary);
+    font-size: 13px;
+  }
+  .card {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+  h1 {
+    font-size: 18px;
+    font-weight: 600;
+    margin: 0 0 16px;
+  }
+  .filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .filters select, .filters input {
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius);
+    color: var(--text-primary); padding: 6px 10px; font-size: 12px; outline: none;
+  }
+  .filters select:focus, .filters input:focus { border-color: var(--border-accent); }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; min-width: 1100px; }
+  thead tr { background: var(--surface-1); }
+  th { padding: 9px 10px; text-align: left; font-weight: 600; font-size: 12px; color: var(--text-secondary); border-bottom: 1px solid var(--border-strong); white-space: nowrap; }
+  td { padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; color: var(--text-primary); font-size: 12px; }
+  tr:hover td { background: var(--surface-1); }
+  .badge {
+    display: inline-block; padding: 2px 7px; border-radius: 99px; font-size: 11px; font-weight: 600; white-space: nowrap;
+  }
+  .badge-rw   { background: #E6F1FB; color: #0C447C; }
+  .badge-ro   { background: #EAF3DE; color: #27500A; }
+  .badge-adm  { background: #EEEDFE; color: #3C3489; }
+  .badge-none { background: #F1EFE8; color: #444441; }
+  .badge-mfa  { background: #FAEEDA; color: #633806; }
+  .badge-sso  { background: #E1F5EE; color: #085041; }
+  .badge-pw   { background: #FAECE7; color: #712B13; }
+  .badge-cat-infra     { background: #EEEDFE; color: #3C3489; }
+  .badge-cat-dev       { background: #E6F1FB; color: #0C447C; }
+  .badge-cat-rh        { background: #E1F5EE; color: #085041; }
+  .badge-cat-finance   { background: #FAEEDA; color: #633806; }
+  .badge-cat-collab    { background: #FAECE7; color: #712B13; }
+  .badge-cat-secu      { background: #FCEBEB; color: #791F1F; }
+  .tag { display: inline-block; background: var(--surface-1); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; font-size: 11px; color: var(--text-secondary); margin: 1px; }
+  .count { color: var(--text-muted); font-size: 11px; margin-bottom: 8px; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Cartographie des outils et des accès du personnel</h1>
+  <div class="filters">
+    <input id="search" type="text" placeholder="Rechercher (outil, rôle, personne…)" style="min-width:220px">
+    <select id="f-cat">
+      <option value="">Toutes catégories</option>
+      <option>Infrastructure</option>
+      <option>Développement</option>
+      <option>RH &amp; Paie</option>
+      <option>Finance</option>
+      <option>Collaboration</option>
+      <option>Sécurité</option>
+    </select>
+    <select id="f-role">
+      <option value="">Tous les niveaux</option>
+      <option>Lecture seule</option>
+      <option>Lecture/Écriture</option>
+      <option>Administrateur</option>
+      <option>Aucun accès</option>
+    </select>
+    <select id="f-auth">
+      <option value="">Toutes les auth.</option>
+      <option>MFA</option>
+      <option>SSO</option>
+      <option>Mot de passe</option>
+    </select>
+  </div>
+  <div class="count" id="count"></div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Outil / Application</th>
+          <th>Catégorie</th>
+          <th>Collaborateur</th>
+          <th>Rôle / Fonction</th>
+          <th>Niveau d'accès</th>
+          <th>Auth.</th>
+          <th>Date d'attribution</th>
+          <th>Révision</th>
+          <th>Remarques</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+</div>
+<script>
+const data = [
+  { outil:"AWS Console", cat:"Infrastructure", personne:"Martin, Claire", fonction:"DevOps Lead", acces:"Administrateur", auth:"MFA", date:"2024-01-15", revision:"2025-01-15", note:"Accès root limité aux urgences" },
+  { outil:"AWS Console", cat:"Infrastructure", personne:"Dupont, Julien", fonction:"Développeur Backend", acces:"Lecture/Écriture", auth:"MFA", date:"2024-03-01", revision:"2025-03-01", note:"Environnement dev/staging uniquement" },
+  { outil:"AWS Console", cat:"Infrastructure", personne:"Bernard, Sophie", fonction:"Comptable", acces:"Aucun accès", auth:"—", date:"—", revision:"—", note:"Non nécessaire au poste" },
+  { outil:"GitHub Enterprise", cat:"Développement", personne:"Dupont, Julien", fonction:"Développeur Backend", acces:"Lecture/Écriture", auth:"SSO", date:"2023-09-10", revision:"2024-09-10", note:"Repos backend + CI/CD" },
+  { outil:"GitHub Enterprise", cat:"Développement", personne:"Leclerc, Antoine", fonction:"Développeur Frontend", acces:"Lecture/Écriture", auth:"SSO", date:"2023-09-12", revision:"2024-09-12", note:"Repos frontend uniquement" },
+  { outil:"GitHub Enterprise", cat:"Développement", personne:"Martin, Claire", fonction:"DevOps Lead", acces:"Administrateur", auth:"SSO", date:"2023-06-01", revision:"2024-06-01", note:"Gestion des équipes et permissions" },
+  { outil:"GitHub Enterprise", cat:"Développement", personne:"Petit, Marie", fonction:"Chef de projet", acces:"Lecture seule", auth:"SSO", date:"2024-02-01", revision:"2025-02-01", note:"Suivi des issues et releases" },
+  { outil:"Jira", cat:"Développement", personne:"Petit, Marie", fonction:"Chef de projet", acces:"Administrateur", auth:"SSO", date:"2023-07-15", revision:"2024-07-15", note:"Gestion des projets et workflows" },
+  { outil:"Jira", cat:"Développement", personne:"Leclerc, Antoine", fonction:"Développeur Frontend", acces:"Lecture/Écriture", auth:"SSO", date:"2023-09-12", revision:"2024-09-12", note:"Sprints équipe frontend" },
+  { outil:"Jira", cat:"Développement", personne:"Rousseau, Nadia", fonction:"Business Analyst", acces:"Lecture/Écriture", auth:"SSO", date:"2024-04-01", revision:"2025-04-01", note:"Rédaction user stories" },
+  { outil:"Slack", cat:"Collaboration", personne:"Tous les employés", fonction:"—", acces:"Lecture/Écriture", auth:"SSO", date:"2022-01-01", revision:"Continu", note:"Canaux publics. Canaux privés sur demande" },
+  { outil:"Microsoft 365", cat:"Collaboration", personne:"Tous les employés", fonction:"—", acces:"Lecture/Écriture", auth:"SSO", date:"2022-01-01", revision:"Continu", note:"Email, Teams, SharePoint" },
+  { outil:"Notion", cat:"Collaboration", personne:"Petit, Marie", fonction:"Chef de projet", acces:"Administrateur", auth:"SSO", date:"2023-11-01", revision:"2024-11-01", note:"Gestion des espaces de travail" },
+  { outil:"Notion", cat:"Collaboration", personne:"Rousseau, Nadia", fonction:"Business Analyst", acces:"Lecture/Écriture", auth:"SSO", date:"2024-04-01", revision:"2025-04-01", note:"Documentation produit" },
+  { outil:"Notion", cat:"Collaboration", personne:"Bernard, Sophie", fonction:"Comptable", acces:"Lecture seule", auth:"SSO", date:"2024-06-01", revision:"2025-06-01", note:"Wiki financier en lecture" },
+  { outil:"SAP (ERP)", cat:"Finance", personne:"Bernard, Sophie", fonction:"Comptable", acces:"Lecture/Écriture", auth:"MFA", date:"2021-03-15", revision:"2026-03-15", note:"Modules FI/CO. Validation N+1 requise" },
+  { outil:"SAP (ERP)", cat:"Finance", personne:"Moreau, Luc", fonction:"Directeur Financier", acces:"Administrateur", auth:"MFA", date:"2020-09-01", revision:"2025-09-01", note:"Accès complet, approbation des paiements" },
+  { outil:"SAP (ERP)", cat:"Finance", personne:"Dupont, Julien", fonction:"Développeur Backend", acces:"Aucun accès", auth:"—", date:"—", revision:"—", note:"Accès refusé — hors périmètre" },
+  { outil:"PayFit (Paie)", cat:"RH & Paie", personne:"Fontaine, Isabelle", fonction:"Responsable RH", acces:"Administrateur", auth:"MFA", date:"2022-05-01", revision:"2025-05-01", note:"Gestion des bulletins, congés, onboarding" },
+  { outil:"PayFit (Paie)", cat:"RH & Paie", personne:"Moreau, Luc", fonction:"Directeur Financier", acces:"Lecture seule", auth:"MFA", date:"2022-05-01", revision:"2025-05-01", note:"Supervision masse salariale" },
+  { outil:"PayFit (Paie)", cat:"RH & Paie", personne:"Martin, Claire", fonction:"DevOps Lead", acces:"Aucun accès", auth:"—", date:"—", revision:"—", note:"Données sensibles — accès restreint" },
+  { outil:"Workday (RH)", cat:"RH & Paie", personne:"Fontaine, Isabelle", fonction:"Responsable RH", acces:"Administrateur", auth:"SSO", date:"2023-01-10", revision:"2026-01-10", note:"Gestion des carrières et formations" },
+  { outil:"Workday (RH)", cat:"RH & Paie", personne:"Tous les employés", fonction:"—", acces:"Lecture seule", auth:"SSO", date:"2023-01-10", revision:"Continu", note:"Accès profil perso uniquement" },
+  { outil:"Datadog", cat:"Infrastructure", personne:"Martin, Claire", fonction:"DevOps Lead", acces:"Administrateur", auth:"SSO", date:"2023-04-01", revision:"2025-04-01", note:"Dashboards, alertes, logs" },
+  { outil:"Datadog", cat:"Infrastructure", personne:"Dupont, Julien", fonction:"Développeur Backend", acces:"Lecture seule", auth:"SSO", date:"2024-01-01", revision:"2025-01-01", note:"Logs applicatifs uniquement" },
+  { outil:"SonarQube", cat:"Sécurité", personne:"Martin, Claire", fonction:"DevOps Lead", acces:"Administrateur", auth:"Mot de passe", date:"2023-08-01", revision:"2024-08-01", note:"Qualité du code, vulnérabilités" },
+  { outil:"SonarQube", cat:"Sécurité", personne:"Dupont, Julien", fonction:"Développeur Backend", acces:"Lecture seule", auth:"Mot de passe", date:"2023-09-01", revision:"2024-09-01", note:"Consultation rapports projet" },
+  { outil:"CrowdStrike", cat:"Sécurité", personne:"Girard, Thomas", fonction:"RSSI", acces:"Administrateur", auth:"MFA", date:"2022-11-01", revision:"2025-11-01", note:"EDR — gestion des incidents" },
+  { outil:"CrowdStrike", cat:"Sécurité", personne:"Fontaine, Isabelle", fonction:"Responsable RH", acces:"Aucun accès", auth:"—", date:"—", revision:"—", note:"Hors périmètre RH" },
+  { outil:"Vault (HashiCorp)", cat:"Sécurité", personne:"Martin, Claire", fonction:"DevOps Lead", acces:"Administrateur", auth:"MFA", date:"2023-06-15", revision:"2025-06-15", note:"Gestion des secrets et certificats" },
+  { outil:"Vault (HashiCorp)", cat:"Sécurité", personne:"Girard, Thomas", fonction:"RSSI", acces:"Lecture/Écriture", auth:"MFA", date:"2023-06-15", revision:"2025-06-15", note:"Audit des accès secrets" },
+  { outil:"Tableau (BI)", cat:"Finance", personne:"Moreau, Luc", fonction:"Directeur Financier", acces:"Lecture/Écriture", auth:"SSO", date:"2023-02-01", revision:"2025-02-01", note:"Dashboards financiers" },
+  { outil:"Tableau (BI)", cat:"Finance", personne:"Rousseau, Nadia", fonction:"Business Analyst", acces:"Lecture/Écriture", auth:"SSO", date:"2023-03-01", revision:"2025-03-01", note:"Analyse des données produit" },
+  { outil:"Tableau (BI)", cat:"Finance", personne:"Bernard, Sophie", fonction:"Comptable", acces:"Lecture seule", auth:"SSO", date:"2024-01-01", revision:"2025-01-01", note:"Rapports comptables" },
+];
+
+const catClass = {
+  "Infrastructure":"badge-cat-infra","Développement":"badge-cat-dev",
+  "RH & Paie":"badge-cat-rh","Finance":"badge-cat-finance",
+  "Collaboration":"badge-cat-collab","Sécurité":"badge-cat-secu"
+};
+const accesClass = {
+  "Lecture/Écriture":"badge-rw","Lecture seule":"badge-ro",
+  "Administrateur":"badge-adm","Aucun accès":"badge-none"
+};
+const authClass = { "MFA":"badge-mfa","SSO":"badge-sso","Mot de passe":"badge-pw" };
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+function render() {
+  const q = document.getElementById('search').value.toLowerCase();
+  const fc = document.getElementById('f-cat').value;
+  const fr = document.getElementById('f-role').value;
+  const fa = document.getElementById('f-auth').value;
+  const filtered = data.filter(r => {
+    const txt = Object.values(r).join(' ').toLowerCase();
+    return (!q || txt.includes(q))
+        && (!fc || r.cat === fc)
+        && (!fr || r.acces === fr)
+        && (!fa || r.auth === fa);
+  });
+  document.getElementById('count').textContent = filtered.length + ' entrée' + (filtered.length>1?'s':'') + ' affichée' + (filtered.length>1?'s':'');
+  const tbody = document.getElementById('tbody');
+  tbody.innerHTML = filtered.map(r => `
+    <tr>
+      <td><strong>${escapeHtml(r.outil)}</strong></td>
+      <td><span class="badge ${catClass[r.cat]||''}">${escapeHtml(r.cat)}</span></td>
+      <td>${escapeHtml(r.personne)}</td>
+      <td><span class="tag">${escapeHtml(r.fonction)}</span></td>
+      <td><span class="badge ${accesClass[r.acces]||''}">${escapeHtml(r.acces)}</span></td>
+      <td>${r.auth !== '—' ? `<span class="badge ${authClass[r.auth]||''}">${escapeHtml(r.auth)}</span>` : '<span style="color:#888780">—</span>'}</td>
+      <td style="color:#5f5e5a">${escapeHtml(r.date)}</td>
+      <td style="color:#5f5e5a">${escapeHtml(r.revision)}</td>
+      <td style="color:#888780;max-width:160px">${escapeHtml(r.note)}</td>
+    </tr>
+  `).join('');
+}
+
+['search','f-cat','f-role','f-auth'].forEach(id => document.getElementById(id).addEventListener('input', render));
+render();
+</script>
+</body>
+</html>
